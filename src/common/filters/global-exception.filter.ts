@@ -61,10 +61,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
         for (const msg of response['message'] as (string | ValidationError)[]) {
           if (typeof msg === 'string') {
-            // Parse the message to extract field name
-            const fieldMatch = msg.match(/^The (\w+) field/);
-            if (fieldMatch) {
-              const field = fieldMatch[1];
+            // class-validator messages typically start with the property name
+            // e.g., "title should not be empty", "title must be a string"
+            const words = msg.split(' ');
+            const field = words[0];
+            if (field && field.length > 0) {
               if (!errors[field]) {
                 errors[field] = [];
               }

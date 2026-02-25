@@ -115,7 +115,8 @@ export class TasksService {
   }
 
   private formatDate(date: Date): string {
-    return date.toISOString().replace('Z', '').slice(0, -3) + '000Z';
+    // Convert from 2026-02-25T10:00:00.000Z to 2026-02-25T10:00:00.000000Z
+    return date.toISOString().replace('Z', '000Z');
   }
 
   private toPaginatedResponse(
