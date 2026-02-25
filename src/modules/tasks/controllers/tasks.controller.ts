@@ -17,9 +17,13 @@ import { TasksService } from '../services/tasks.service';
 import { CreateTaskDto } from '../dto/create-task.dto';
 import { UpdateTaskDto } from '../dto/update-task.dto';
 import { TaskQueryDto } from '../dto/task-query.dto';
-import { TaskDataResponseDto, PaginatedTasksResponseDto } from '../dto/task-response.dto';
+import {
+  TaskDataResponseDto,
+  PaginatedTasksResponseDto,
+} from '../dto/task-response.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { User } from '../../users/entities/user.entity';
+import { RequestMetadata } from '../../../common/interfaces/request-metadata.interface';
 
 @Controller({
   path: 'tasks',
@@ -27,6 +31,13 @@ import { User } from '../../users/entities/user.entity';
 })
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
+
+  private extractMetadata(request: Request): RequestMetadata {
+    return {
+      ip: request.ip || request.socket?.remoteAddress || 'unknown',
+      user_agent: request.get('user-agent') || 'unknown',
+    };
+  }
 
   @Get()
   @HttpCode(HttpStatus.OK)
@@ -45,8 +56,10 @@ export class TasksController {
   async create(
     @CurrentUser() user: User,
     @Body() createTaskDto: CreateTaskDto,
+    @Req() request: Request,
   ): Promise<TaskDataResponseDto> {
-    return this.tasksService.create(user.id, createTaskDto);
+    const metadata = this.extractMetadata(request);
+    return this.tasksService.create(user.id, createTaskDto, metadata);
   }
 
   @Get(':id')
@@ -64,8 +77,10 @@ export class TasksController {
     @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
     @Body() updateTaskDto: UpdateTaskDto,
+    @Req() request: Request,
   ): Promise<TaskDataResponseDto> {
-    return this.tasksService.update(id, user.id, updateTaskDto);
+    const metadata = this.extractMetadata(request);
+    return this.tasksService.update(id, user.id, updateTaskDto, metadata);
   }
 
   @Delete(':id')
@@ -73,8 +88,10 @@ export class TasksController {
   async delete(
     @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
+    @Req() request: Request,
   ): Promise<{ message: string }> {
-    return this.tasksService.delete(id, user.id);
+    const metadata = this.extractMetadata(request);
+    return this.tasksService.delete(id, user.id, metadata);
   }
 }
 

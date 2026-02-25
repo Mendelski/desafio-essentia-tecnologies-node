@@ -1,0 +1,16 @@
+export const ERROR_CODES = {
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  RESOURCE_NOT_FOUND: 'RESOURCE_NOT_FOUND',
+  FORBIDDEN: 'FORBIDDEN',
+  INTERNAL_SERVER_ERROR: 'INTERNAL_SERVER_ERROR',
+} as const;
+
+export const ERROR_MESSAGES = {
+  VALIDATION_FAILED: 'Validation failed.',
+  UNAUTHENTICATED: 'Unauthenticated.',
+  RESOURCE_NOT_FOUND: 'Resource not found.',
+  FORBIDDEN: 'Forbidden.',
+  INTERNAL_SERVER_ERROR: 'Internal server error.',
+} as const;
+

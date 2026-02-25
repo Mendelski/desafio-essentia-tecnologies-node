@@ -7,10 +7,17 @@ import { NotFoundException } from '@nestjs/common';
 import { CreateTaskDto } from '../dto/create-task.dto';
 import { UpdateTaskDto } from '../dto/update-task.dto';
 import { User } from '../../users/entities/user.entity';
+import { ActivityLogsService } from '../../activity-logs/services/activity-logs.service';
+import { RequestMetadata } from '../../../common/interfaces/request-metadata.interface';
 
 describe('TasksService', () => {
   let service: TasksService;
   let repository: jest.Mocked<TasksRepository>;
+
+  const mockMetadata: RequestMetadata = {
+    ip: '127.0.0.1',
+    user_agent: 'Jest Test Agent',
+  };
 
   const mockUser: User = {
     id: 1,
@@ -41,6 +48,10 @@ describe('TasksService', () => {
     softDelete: jest.fn(),
   };
 
+  const mockActivityLogsService = {
+    logActivity: jest.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -48,6 +59,10 @@ describe('TasksService', () => {
         {
           provide: TasksRepository,
           useValue: mockRepository,
+        },
+        {
+          provide: ActivityLogsService,
+          useValue: mockActivityLogsService,
         },
       ],
     }).compile();
@@ -159,7 +174,7 @@ describe('TasksService', () => {
         description: createDto.description ?? null,
       });
 
-      const result = await service.create(1, createDto);
+      const result = await service.create(1, createDto, mockMetadata);
 
       expect(repository.create).toHaveBeenCalledWith({
         userId: 1,
@@ -181,7 +196,7 @@ describe('TasksService', () => {
         description: null,
       });
 
-      const result = await service.create(1, createDto);
+      const result = await service.create(1, createDto, mockMetadata);
 
       expect(repository.create).toHaveBeenCalledWith({
         userId: 1,
@@ -206,7 +221,7 @@ describe('TasksService', () => {
         status: TaskStatus.COMPLETED,
       });
 
-      const result = await service.update(1, 1, updateDto);
+      const result = await service.update(1, 1, updateDto, mockMetadata);
 
       expect(repository.findById).toHaveBeenCalledWith(1, 1);
       expect(repository.update).toHaveBeenCalled();
@@ -218,7 +233,7 @@ describe('TasksService', () => {
       repository.findById.mockResolvedValue(null);
 
       await expect(
-        service.update(999, 1, { title: 'Test' }),
+        service.update(999, 1, { title: 'Test' }, mockMetadata),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -232,7 +247,7 @@ describe('TasksService', () => {
         Promise.resolve(task),
       );
 
-      await service.update(1, 1, updateDto);
+      await service.update(1, 1, updateDto, mockMetadata);
 
       expect(repository.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -252,7 +267,7 @@ describe('TasksService', () => {
         deletedAt: new Date(),
       });
 
-      const result = await service.delete(1, 1);
+      const result = await service.delete(1, 1, mockMetadata);
 
       expect(repository.findById).toHaveBeenCalledWith(1, 1);
       expect(repository.softDelete).toHaveBeenCalledWith(mockTask);
@@ -262,7 +277,9 @@ describe('TasksService', () => {
     it('should throw NotFoundException when task not found', async () => {
       repository.findById.mockResolvedValue(null);
 
-      await expect(service.delete(999, 1)).rejects.toThrow(NotFoundException);
+      await expect(service.delete(999, 1, mockMetadata)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -292,5 +309,4 @@ describe('TasksService', () => {
     });
   });
 });
-
 

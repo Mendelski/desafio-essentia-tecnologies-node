@@ -56,7 +56,13 @@ describe('TasksController', () => {
 
   const mockRequest = {
     protocol: 'http',
-    get: jest.fn().mockReturnValue('localhost:3000'),
+    ip: '127.0.0.1',
+    socket: { remoteAddress: '127.0.0.1' },
+    get: jest.fn().mockImplementation((header: string) => {
+      if (header === 'host') return 'localhost:3000';
+      if (header === 'user-agent') return 'Jest Test Agent';
+      return undefined;
+    }),
   } as unknown as Request;
 
   const mockService = {
@@ -142,9 +148,12 @@ describe('TasksController', () => {
         status: 'pending',
       };
 
-      const result = await controller.create(mockUser, createDto);
+      const result = await controller.create(mockUser, createDto, mockRequest);
 
-      expect(service.create).toHaveBeenCalledWith(1, createDto);
+      expect(service.create).toHaveBeenCalledWith(1, createDto, {
+        ip: '127.0.0.1',
+        user_agent: 'Jest Test Agent',
+      });
       expect(result).toEqual(mockTaskResponse);
     });
   });
@@ -168,9 +177,17 @@ describe('TasksController', () => {
       service.update.mockResolvedValue(updatedResponse);
       const updateDto: UpdateTaskDto = { title: 'Updated Task' };
 
-      const result = await controller.update(mockUser, 1, updateDto);
+      const result = await controller.update(
+        mockUser,
+        1,
+        updateDto,
+        mockRequest,
+      );
 
-      expect(service.update).toHaveBeenCalledWith(1, 1, updateDto);
+      expect(service.update).toHaveBeenCalledWith(1, 1, updateDto, {
+        ip: '127.0.0.1',
+        user_agent: 'Jest Test Agent',
+      });
       expect(result.data.title).toBe('Updated Task');
     });
   });
@@ -181,9 +198,12 @@ describe('TasksController', () => {
         message: 'Task deleted successfully.',
       });
 
-      const result = await controller.delete(mockUser, 1);
+      const result = await controller.delete(mockUser, 1, mockRequest);
 
-      expect(service.delete).toHaveBeenCalledWith(1, 1);
+      expect(service.delete).toHaveBeenCalledWith(1, 1, {
+        ip: '127.0.0.1',
+        user_agent: 'Jest Test Agent',
+      });
       expect(result.message).toBe('Task deleted successfully.');
     });
   });

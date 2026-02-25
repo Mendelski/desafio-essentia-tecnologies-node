@@ -1,5 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { TasksRepository, PaginatedResult } from '../repositories/tasks.repository';
+import {
+  Injectable,
+  NotFoundException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
+import {
+  TasksRepository,
+  PaginatedResult,
+} from '../repositories/tasks.repository';
 import { Task, TaskStatus } from '../entities/task.entity';
 import { CreateTaskDto } from '../dto/create-task.dto';
 import { UpdateTaskDto } from '../dto/update-task.dto';
@@ -9,12 +17,22 @@ import {
   PaginatedTasksResponseDto,
   PaginationLink,
 } from '../dto/task-response.dto';
+import { ActivityLogsService } from '../../activity-logs/services/activity-logs.service';
+import { RequestMetadata } from '../../../common/interfaces/request-metadata.interface';
 
 const PER_PAGE = 15;
 
 @Injectable()
 export class TasksService {
-  constructor(private readonly tasksRepository: TasksRepository) {}
+  constructor(
+    private readonly tasksRepository: TasksRepository,
+    @Inject(forwardRef(() => ActivityLogsService))
+    private readonly activityLogsService: ActivityLogsService,
+  ) {}
+
+  private toActivityLogRecord(dto: TaskResponseDto): Record<string, unknown> {
+    return { ...dto };
+  }
 
   async findAll(
     userId: number,
@@ -46,13 +64,27 @@ export class TasksService {
     };
   }
 
-  async create(userId: number, createTaskDto: CreateTaskDto): Promise<TaskDataResponseDto> {
+  async create(
+    userId: number,
+    createTaskDto: CreateTaskDto,
+    metadata: RequestMetadata,
+  ): Promise<TaskDataResponseDto> {
     const task = await this.tasksRepository.create({
       userId,
       title: createTaskDto.title,
       description: createTaskDto.description || null,
       status: createTaskDto.status as TaskStatus,
     });
+
+    // Log activity asynchronously
+    void this.activityLogsService.logActivity(
+      task.id,
+      userId,
+      'created',
+      null,
+      this.toActivityLogRecord(this.toResponseDto(task)),
+      metadata,
+    );
 
     return {
       data: this.toResponseDto(task),
@@ -63,12 +95,16 @@ export class TasksService {
     id: number,
     userId: number,
     updateTaskDto: UpdateTaskDto,
+    metadata: RequestMetadata,
   ): Promise<TaskDataResponseDto> {
     const task = await this.tasksRepository.findById(id, userId);
 
     if (!task) {
       throw new NotFoundException('Resource not found.');
     }
+
+    // Capture before state
+    const beforeState = this.toResponseDto(task);
 
     if (updateTaskDto.title !== undefined) {
       task.title = updateTaskDto.title;
@@ -82,19 +118,46 @@ export class TasksService {
 
     const updatedTask = await this.tasksRepository.update(task);
 
+    // Log activity asynchronously
+    void this.activityLogsService.logActivity(
+      id,
+      userId,
+      'updated',
+      this.toActivityLogRecord(beforeState),
+      this.toActivityLogRecord(this.toResponseDto(updatedTask)),
+      metadata,
+    );
+
     return {
       data: this.toResponseDto(updatedTask),
     };
   }
 
-  async delete(id: number, userId: number): Promise<{ message: string }> {
+  async delete(
+    id: number,
+    userId: number,
+    metadata: RequestMetadata,
+  ): Promise<{ message: string }> {
     const task = await this.tasksRepository.findById(id, userId);
 
     if (!task) {
       throw new NotFoundException('Resource not found.');
     }
 
+    // Capture before state
+    const beforeState = this.toResponseDto(task);
+
     await this.tasksRepository.softDelete(task);
+
+    // Log activity asynchronously
+    void this.activityLogsService.logActivity(
+      id,
+      userId,
+      'deleted',
+      this.toActivityLogRecord(beforeState),
+      null,
+      metadata,
+    );
 
     return {
       message: 'Task deleted successfully.',
@@ -160,7 +223,10 @@ export class TasksService {
     };
   }
 
-  private buildPaginationLinks(currentPage: number, lastPage: number): PaginationLink[] {
+  private buildPaginationLinks(
+    currentPage: number,
+    lastPage: number,
+  ): PaginationLink[] {
     const links: PaginationLink[] = [];
 
     // Previous link
@@ -192,4 +258,3 @@ export class TasksService {
     return links;
   }
 }
-

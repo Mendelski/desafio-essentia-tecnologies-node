@@ -1,0 +1,22 @@
+# Database Migrations
+
+This folder contains TypeORM migrations for the MySQL database.
+
+## Creating a new migration
+
+```bash
+npm run typeorm migration:create src/database/migrations/MigrationName
+```
+
+## Running migrations
+
+```bash
+npm run typeorm migration:run
+```
+
+## Reverting migrations
+
+```bash
+npm run typeorm migration:revert
+```
+
